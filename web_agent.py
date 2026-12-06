@@ -25,6 +25,7 @@ QUERY_TOOLS = {
     "search_equipment",
     "check_availability",
     "list_reservations",
+    "recommend_bundle",
 }
 
 WRITE_TOOLS = {
@@ -48,6 +49,8 @@ WEB_RULES = """
 7. awaiting_confirmation 仅表示等待确认，绝不表示操作成功。
 8. 每轮最多提出一项写入操作；多件器材应放在同一张预约单中。
 9. 用户只是咨询空闲情况时，不要提出预约申请。
+10. 当用户需要同类器材多件、同时借多种器材，或原时段冲突并希望找替代方案时，
+    使用 recommend_bundle 查询可行组合；推荐结果只是建议，不能当作预约成功。
 """
 
 

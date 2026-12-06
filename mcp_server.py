@@ -7,6 +7,7 @@ from booking_service import create_reservation as booking_impl
 from my_reservations import list_reservations as list_impl
 from cancellation_service import cancel_reservation as cancel_impl
 from reservation_service import init_reservation_tables
+from smart_scheduler import recommend_bundle as recommend_impl
 
 
 mcp = MCPServer(
@@ -38,6 +39,20 @@ def check_availability(
         return availability_impl(
             equipment_id, start_time, end_time
         )
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+
+
+@mcp.tool()
+def recommend_bundle(
+    requirements: list[dict],
+    start_time: str,
+    end_time: str,
+    search_days: int = 7,
+) -> dict:
+    """按关键词和数量推荐多件器材的最近可借组合及时间；只查询不预约。requirements 示例：[{'keyword':'篮球','quantity':2}]。"""
+    try:
+        return recommend_impl(requirements, start_time, end_time, search_days)
     except ValueError as error:
         raise ToolError(str(error)) from error
 

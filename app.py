@@ -1,13 +1,17 @@
 import copy
 import json
+from datetime import datetime, timedelta
 
 import streamlit as st
 
+from agent import CHINA_TIME
+from booking_service import create_reservation
 from equipment_service import search_equipment
 from my_reservations import list_reservations
 from reservation_service import init_reservation_tables
 from web_agent import ask_agent
 from web_actions import execute_confirmed_action
+from smart_scheduler import parse_requirements, recommend_bundle
 
 
 st.set_page_config(
@@ -20,6 +24,9 @@ for key, default in {
     "chat_messages": [],
     "agent_history": [],
     "pending_action": None,
+    "schedule_result": None,
+    "schedule_pending": None,
+    "schedule_notice": None,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -239,9 +246,10 @@ col3.metric(
 
 st.divider()
 
-chat_tab, equipment_tab, reservation_tab = st.tabs([
+chat_tab, equipment_tab, scheduler_tab, reservation_tab = st.tabs([
     "💬 智能助手",
     "📦 器材库",
+    "🧠 智能排程",
     "📋 我的预约",
 ])
 
@@ -324,7 +332,7 @@ with chat_tab:
         key="equipment_chat_input",
         max_chars=2000,
         submit_mode="disable",
-        disabled=pending is not None,
+        disabled=pending is not None or st.session_state.schedule_pending is not None,
     )
 
     if pending is not None:
@@ -384,6 +392,97 @@ with equipment_tab:
         )
     else:
         st.info("没有找到符合条件的器材。")
+
+
+with scheduler_tab:
+    st.subheader("智能排程：多件器材同时借")
+    st.caption("输入器材种类和数量，系统会避开已有预约，找出最近的可行时段和具体编号。")
+
+    tomorrow = (datetime.now(CHINA_TIME) + timedelta(days=1)).replace(
+        hour=14, minute=0, second=0, microsecond=0
+    )
+    with st.form("smart_schedule_form"):
+        request_text = st.text_input(
+            "器材需求", value="篮球*2, 足球*1",
+            help="用逗号分隔多种器材，例如：篮球*2, 足球*1",
+        )
+        start_text = st.text_input(
+            "希望开始时间", value=tomorrow.strftime("%Y-%m-%d %H:%M")
+        )
+        end_text = st.text_input(
+            "希望结束时间", value=(tomorrow + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
+        )
+        days = st.slider("向后搜索天数", min_value=1, max_value=14, value=7)
+        submitted = st.form_submit_button("查找可行方案", type="primary")
+
+    if submitted:
+        try:
+            requirements = parse_requirements(request_text)
+            st.session_state.schedule_result = recommend_bundle(
+                requirements, start_text, end_text, search_days=days
+            )
+            st.session_state.schedule_pending = None
+            st.session_state.schedule_notice = None
+        except ValueError as error:
+            st.session_state.schedule_result = None
+            st.error(str(error))
+
+    notice = st.session_state.schedule_notice
+    if notice:
+        if notice["ok"]:
+            st.success(notice["text"])
+        else:
+            st.error(notice["text"])
+
+    result = st.session_state.schedule_result
+    if result:
+        if result["requested_time_available"]:
+            st.success(result["message"])
+        else:
+            st.info(result["message"])
+
+        for index, plan in enumerate(result["suggestions"], start=1):
+            with st.container(border=True):
+                st.markdown(f"**方案 {index}：{plan['start_time']} 至 {plan['end_time']}**")
+                if plan["delay_minutes"]:
+                    st.caption(f"比希望时间晚 {plan['delay_minutes']} 分钟")
+                st.write("器材：" + "、".join(
+                    f"{item['name']}（{item['id']}）" for item in plan["equipment"]
+                ))
+                if st.button(
+                    f"选择方案 {index}", key=f"schedule_choose_{index}",
+                    disabled=(st.session_state.pending_action is not None),
+                ):
+                    st.session_state.schedule_pending = plan
+                    st.session_state.schedule_notice = None
+                    st.rerun()
+
+    selected_plan = st.session_state.schedule_pending
+    if selected_plan is not None:
+        with st.container(border=True):
+            st.warning("请核对以下信息后确认。提交时会重新检查冲突；方案查询不会占用器材。")
+            st.write("时间：" + selected_plan["start_time"] + " 至 " + selected_plan["end_time"])
+            st.write("器材编号：" + "、".join(selected_plan["equipment_ids"]))
+            confirm_col, abandon_col = st.columns(2)
+            if confirm_col.button("确认创建预约", type="primary", key="schedule_confirm"):
+                try:
+                    created = create_reservation(
+                        selected_plan["equipment_ids"],
+                        selected_plan["start_time"],
+                        selected_plan["end_time"],
+                    )
+                    st.session_state.schedule_notice = {
+                        "ok": True,
+                        "text": "预约成功，编号：" + created["reservation_id"],
+                    }
+                    st.session_state.schedule_result = None
+                except ValueError as error:
+                    st.session_state.schedule_notice = {"ok": False, "text": str(error)}
+                st.session_state.schedule_pending = None
+                st.rerun()
+            if abandon_col.button("放弃此方案", key="schedule_abandon"):
+                st.session_state.schedule_pending = None
+                st.rerun()
 
 
 with reservation_tab:
