@@ -40,6 +40,27 @@ EQUIPMENT = [
     },
 ]
 
+# 每个球对应一件可独立预约的实物器材。
+EQUIPMENT.extend(
+    {
+        "id": f"EQ{number:03d}",
+        "name": f"篮球 {number - 6:02d}",
+        "category": "球类",
+        "description": "供篮球活动借用，每个编号对应一个实物篮球。",
+    }
+    for number in range(7, 17)
+)
+
+EQUIPMENT.extend(
+    {
+        "id": f"EQ{number:03d}",
+        "name": f"足球 {number - 16:02d}",
+        "category": "球类",
+        "description": "供足球活动借用，每个编号对应一个实物足球。",
+    }
+    for number in range(17, 27)
+)
+
 
 # 直接运行这个文件时，打印器材列表，检查数据是否正确。
 if __name__ == "__main__":
