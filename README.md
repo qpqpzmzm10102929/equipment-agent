@@ -32,7 +32,8 @@
 | 操作确认 | 创建和取消预约前显示确认卡片 |
 | 工具记录 | 展示实际调用的工具、参数和返回结果 |
 | 智能排程 | 按“篮球*2, 足球*1”等需求寻找最近可同时借用的时段与实物组合 |
-| 网页界面 | 提供智能助手、器材库、智能排程和我的预约四个页面标签 |
+| 借用分析 | 统计每日、类别占用率和占用时间最长的器材，辅助器材采购与调度 |
+| 网页界面 | 提供智能助手、器材库、智能排程、借用分析和我的预约五个页面标签 |
 
 ## 3. 为什么它是 Agent
 
@@ -91,6 +92,7 @@ SQLite 数据库
 | search_equipment | 查询器材 |
 | check_availability | 检查指定时间段的空闲情况 |
 | recommend_bundle | 为多种器材和数量寻找最近的可借组合 |
+| usage_report | 查询 1 至 14 天的器材占用率、类别与热门器材 |
 | create_reservation | 创建预约 |
 | list_reservations | 查询当前演示用户的预约 |
 | cancel_reservation | 取消预约 |
@@ -112,6 +114,7 @@ SQLite 数据库
 - 排程用增广路径匹配不同需求与实物，避免一件器材被同时分给两个需求；候选时间包括原时间、已有预约结束时间及后续每天同一时间。
 - 排程查询只读、不占用库存；用户选择方案并确认后，创建预约的事务会再次检查冲突。
 - 单次排程最多 5 类、20 件器材，向后搜索 1 至 14 天。
+- 借用分析只统计有效预约；跨日预约会按日期拆分时长，同件器材的重叠记录先合并再计算，避免重复计数。
 
 时间冲突判断条件：
 
@@ -136,12 +139,14 @@ equipment-agent-main/
 ├── reservation_service.py   # 预约表初始化
 ├── availability_service.py  # 空闲查询
 ├── smart_scheduler.py      # 多器材组合匹配与最近时段推荐
+├── usage_analytics.py      # 每日及类别占用率分析
 ├── booking_service.py       # 创建预约
 ├── my_reservations.py       # 预约记录查询
 ├── cancellation_service.py  # 取消预约
 ├── test_mcp.py              # MCP 连通性检查
 ├── test_deepseek.py         # 模型 API 连通性检查
 ├── test_smart_scheduler.py  # 排程边界、匹配和只读测试
+├── test_usage_analytics.py # 统计边界、去重及只读测试
 ├── requirements.txt         # Python 依赖
 ├── .env.example             # 配置示例
 ├── .gitignore
@@ -283,7 +288,7 @@ DeepSeek 连通性检查会发起实际模型请求。
 - 多件器材中任意一件冲突时，整单不创建。
 - 查询有效预约及已取消记录。
 - 取消预约后，对应时段重新可用。
-- 通过 MCP 发现 6 个工具并执行查询。
+- 通过 MCP 发现 7 个工具并执行查询。
 - 在多轮对话中识别前文提到的器材。
 - 在网页确认后创建预约并显示结果。
 - 在网页确认后取消预约并更新列表。
@@ -303,11 +308,12 @@ DeepSeek 连通性检查会发起实际模型请求。
 
 后续可以扩展用户登录、管理员器材维护、到期提醒和语音交互。
 
-排程算法自动测试：
+排程和分析模块自动测试：
 
-`powershell
+```powershell
 .\.venv\Scripts\python.exe -m unittest -v test_smart_scheduler.py
-`
+.\.venv\Scripts\python.exe -m unittest -v test_usage_analytics.py
+```
 
 
 ## 12. 项目仓库

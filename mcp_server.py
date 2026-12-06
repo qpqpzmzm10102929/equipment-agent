@@ -8,6 +8,7 @@ from my_reservations import list_reservations as list_impl
 from cancellation_service import cancel_reservation as cancel_impl
 from reservation_service import init_reservation_tables
 from smart_scheduler import recommend_bundle as recommend_impl
+from usage_analytics import usage_report as usage_impl
 
 
 mcp = MCPServer(
@@ -53,6 +54,15 @@ def recommend_bundle(
     """按关键词和数量推荐多件器材的最近可借组合及时间；只查询不预约。requirements 示例：[{'keyword':'篮球','quantity':2}]。"""
     try:
         return recommend_impl(requirements, start_time, end_time, search_days)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+
+
+@mcp.tool()
+def usage_report(start_date: str, days: int = 7) -> dict:
+    """只读统计未来或历史 1 至 14 天的器材占用率、类别和热门器材。日期格式 YYYY-MM-DD。"""
+    try:
+        return usage_impl(start_date, days)
     except ValueError as error:
         raise ToolError(str(error)) from error
 

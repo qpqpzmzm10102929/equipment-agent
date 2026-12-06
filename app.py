@@ -12,6 +12,7 @@ from reservation_service import init_reservation_tables
 from web_agent import ask_agent
 from web_actions import execute_confirmed_action
 from smart_scheduler import parse_requirements, recommend_bundle
+from usage_analytics import usage_report
 
 
 st.set_page_config(
@@ -246,10 +247,11 @@ col3.metric(
 
 st.divider()
 
-chat_tab, equipment_tab, scheduler_tab, reservation_tab = st.tabs([
+chat_tab, equipment_tab, scheduler_tab, analytics_tab, reservation_tab = st.tabs([
     "💬 智能助手",
     "📦 器材库",
     "🧠 智能排程",
+    "📊 借用分析",
     "📋 我的预约",
 ])
 
@@ -483,6 +485,47 @@ with scheduler_tab:
             if abandon_col.button("放弃此方案", key="schedule_abandon"):
                 st.session_state.schedule_pending = None
                 st.rerun()
+
+
+with analytics_tab:
+    st.subheader("借用分析：查看器材占用情况")
+    st.caption("统计有效预约，已取消预约不计入。占用率按每天 24 小时计算，适合对比不同日期和器材类别。")
+    today = datetime.now(CHINA_TIME).date()
+    period_col, days_col = st.columns(2)
+    report_start = period_col.date_input("统计开始日期", value=today)
+    report_days = days_col.slider("统计天数", min_value=1, max_value=14, value=7, key="analytics_days")
+    try:
+        report = usage_report(report_start.isoformat(), report_days)
+    except ValueError as error:
+        st.error(str(error))
+    else:
+        metric_1, metric_2, metric_3 = st.columns(3)
+        metric_1.metric("器材总数", report["equipment_count"])
+        metric_2.metric("区间内有效预约", report["active_reservation_count"])
+        metric_3.metric("累计占用小时", report["booked_hours"])
+        st.markdown("**每日占用率（%）**")
+        st.bar_chart(report["daily"], x="date", y="utilization_percent")
+        st.dataframe([{
+            "日期": row["date"], "占用小时": row["booked_hours"],
+            "占用率（%）": row["utilization_percent"],
+            "有预约的器材数": row["busy_equipment_count"],
+        } for row in report["daily"]], width="stretch", hide_index=True)
+        category_col, top_col = st.columns(2)
+        with category_col:
+            st.markdown("**器材类别**")
+            st.dataframe([{
+                "类别": row["category"], "器材数": row["equipment_count"],
+                "占用小时": row["booked_hours"], "占用率（%）": row["utilization_percent"],
+            } for row in report["categories"]], width="stretch", hide_index=True)
+        with top_col:
+            st.markdown("**占用时间最长的器材**")
+            if report["top_equipment"]:
+                st.dataframe([{
+                    "编号": row["id"], "器材": row["name"],
+                    "占用小时": row["booked_hours"],
+                } for row in report["top_equipment"]], width="stretch", hide_index=True)
+            else:
+                st.info("所选时间段暂无有效预约。")
 
 
 with reservation_tab:

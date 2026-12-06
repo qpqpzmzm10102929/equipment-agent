@@ -26,6 +26,7 @@ QUERY_TOOLS = {
     "check_availability",
     "list_reservations",
     "recommend_bundle",
+    "usage_report",
 }
 
 WRITE_TOOLS = {
@@ -51,6 +52,8 @@ WEB_RULES = """
 9. 用户只是咨询空闲情况时，不要提出预约申请。
 10. 当用户需要同类器材多件、同时借多种器材，或原时段冲突并希望找替代方案时，
     使用 recommend_bundle 查询可行组合；推荐结果只是建议，不能当作预约成功。
+11. 当用户询问热门器材、占用率或借用趋势时，使用 usage_report；
+    这是只读统计，取消的预约不计入。
 """
 
 
