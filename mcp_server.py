@@ -9,6 +9,7 @@ from cancellation_service import cancel_reservation as cancel_impl
 from reservation_service import init_reservation_tables
 from smart_scheduler import recommend_bundle as recommend_impl
 from usage_analytics import usage_report as usage_impl
+from category_availability import category_availability as category_impl
 
 
 mcp = MCPServer(
@@ -40,6 +41,19 @@ def check_availability(
         return availability_impl(
             equipment_id, start_time, end_time
         )
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+
+
+@mcp.tool()
+def category_availability(
+    keyword: str,
+    start_time: str,
+    end_time: str,
+) -> dict:
+    """按关键词统计指定时段总数、占用数和剩余数；只查询不预约。"""
+    try:
+        return category_impl(keyword, start_time, end_time)
     except ValueError as error:
         raise ToolError(str(error)) from error
 

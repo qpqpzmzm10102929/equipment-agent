@@ -25,6 +25,7 @@
 | 自然语言对话 | 理解用户需求，并用中文回答 |
 | 器材查询 | 根据关键词查询器材名称、用途和兼容性 |
 | 空闲查询 | 查询指定器材在某个时间段是否已有有效预约 |
+| 余量查询 | 按篮球、足球等关键词统计指定时段的总数、已占用数和剩余数，并列出可借编号 |
 | 创建预约 | 支持一张预约单包含多件器材 |
 | 预约查询 | 查看当前演示用户的预约记录 |
 | 取消预约 | 取消整张预约单，释放对应时段并保留记录 |
@@ -33,7 +34,7 @@
 | 工具记录 | 展示实际调用的工具、参数和返回结果 |
 | 智能排程 | 按“篮球*2, 足球*1”等需求寻找最近可同时借用的时段与实物组合 |
 | 借用分析 | 统计每日、类别占用率和占用时间最长的器材，辅助器材采购与调度 |
-| 网页界面 | 提供智能助手、器材库、智能排程、借用分析和我的预约五个页面标签 |
+| 网页界面 | 提供智能助手、器材库、余量查询、智能排程、借用分析和我的预约六个页面标签 |
 
 ## 3. 为什么它是 Agent
 
@@ -91,6 +92,7 @@ SQLite 数据库
 |---|---|
 | search_equipment | 查询器材 |
 | check_availability | 检查指定时间段的空闲情况 |
+| category_availability | 统计指定时段某类器材的剩余件数和可借编号 |
 | recommend_bundle | 为多种器材和数量寻找最近的可借组合 |
 | usage_report | 查询 1 至 14 天的器材占用率、类别与热门器材 |
 | create_reservation | 创建预约 |
@@ -106,6 +108,7 @@ SQLite 数据库
 - 结束时间必须晚于开始时间。
 - 同一件器材的有效预约不能时间重叠。
 - 两个预约可以首尾相接，例如 14:00–16:00 与 16:00–18:00。
+- 余量查询只统计与目标时间段重叠的有效预约；取消预约后会重新计入可借数量。该查询不占用器材。
 - 多件器材一起预约时，任意一件存在冲突，整张预约单都不会创建。
 - 创建预约时会在数据库事务中重新检查冲突。
 - 取消预约保留历史记录，但不再占用器材时段。
@@ -140,6 +143,7 @@ equipment-agent-main/
 ├── availability_service.py  # 空闲查询
 ├── smart_scheduler.py      # 多器材组合匹配与最近时段推荐
 ├── usage_analytics.py      # 每日及类别占用率分析
+├── category_availability.py # 按时段统计某类器材的剩余件数
 ├── booking_service.py       # 创建预约
 ├── my_reservations.py       # 预约记录查询
 ├── cancellation_service.py  # 取消预约
@@ -147,6 +151,7 @@ equipment-agent-main/
 ├── test_deepseek.py         # 模型 API 连通性检查
 ├── test_smart_scheduler.py  # 排程边界、匹配和只读测试
 ├── test_usage_analytics.py # 统计边界、去重及只读测试
+├── test_category_availability.py # 余量、取消及时间边界测试
 ├── requirements.txt         # Python 依赖
 ├── .env.example             # 配置示例
 ├── .gitignore
@@ -288,7 +293,7 @@ DeepSeek 连通性检查会发起实际模型请求。
 - 多件器材中任意一件冲突时，整单不创建。
 - 查询有效预约及已取消记录。
 - 取消预约后，对应时段重新可用。
-- 通过 MCP 发现 7 个工具并执行查询。
+- 通过 MCP 发现 8 个工具并执行查询。
 - 在多轮对话中识别前文提到的器材。
 - 在网页确认后创建预约并显示结果。
 - 在网页确认后取消预约并更新列表。
@@ -313,6 +318,7 @@ DeepSeek 连通性检查会发起实际模型请求。
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v test_smart_scheduler.py
 .\.venv\Scripts\python.exe -m unittest -v test_usage_analytics.py
+.\.venv\Scripts\python.exe -m unittest -v test_category_availability.py
 ```
 
 

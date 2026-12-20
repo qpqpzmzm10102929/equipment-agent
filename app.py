@@ -6,6 +6,7 @@ import streamlit as st
 
 from agent import CHINA_TIME
 from booking_service import create_reservation
+from category_availability import category_availability
 from equipment_service import search_equipment
 from my_reservations import list_reservations
 from reservation_service import init_reservation_tables
@@ -220,7 +221,7 @@ with st.sidebar:
 
     st.caption("清空对话会放弃未确认申请，已保存的预约不会删除。")
     st.divider()
-    st.info("支持查询器材、查询空闲、创建预约和取消预约。")
+    st.info("支持器材与余量查询、智能排程、创建预约和取消预约。")
 
 
 equipment = search_equipment()
@@ -247,9 +248,10 @@ col3.metric(
 
 st.divider()
 
-chat_tab, equipment_tab, scheduler_tab, analytics_tab, reservation_tab = st.tabs([
+chat_tab, equipment_tab, availability_tab, scheduler_tab, analytics_tab, reservation_tab = st.tabs([
     "💬 智能助手",
     "📦 器材库",
+    "🔢 余量查询",
     "🧠 智能排程",
     "📊 借用分析",
     "📋 我的预约",
@@ -394,6 +396,39 @@ with equipment_tab:
         )
     else:
         st.info("没有找到符合条件的器材。")
+
+
+with availability_tab:
+    st.subheader("按时段查看器材余量")
+    st.caption("输入篮球、足球等关键词，查看指定时段的总数、已占用数和剩余数。查询不会创建预约。")
+    default_start = (datetime.now(CHINA_TIME) + timedelta(days=1)).replace(
+        hour=14, minute=0, second=0, microsecond=0
+    )
+    with st.form("category_availability_form"):
+        keyword = st.text_input("器材关键词", value="篮球")
+        start_value = st.datetime_input("开始时间（北京时间）", value=default_start)
+        end_value = st.datetime_input("结束时间（北京时间）", value=default_start + timedelta(hours=2))
+        submitted = st.form_submit_button("查询剩余数量", type="primary")
+    if submitted:
+        try:
+            result = category_availability(
+                keyword,
+                start_value.strftime("%Y-%m-%d %H:%M"),
+                end_value.strftime("%Y-%m-%d %H:%M"),
+            )
+        except ValueError as error:
+            st.error(str(error))
+        else:
+            total_col, busy_col, free_col = st.columns(3)
+            total_col.metric("器材总数", result["total_count"])
+            busy_col.metric("已占用", result["busy_count"])
+            free_col.metric("剩余可借", result["available_count"])
+            st.write("可借器材")
+            st.dataframe(result["available_equipment"], hide_index=True, width="stretch")
+            if result["busy_equipment"]:
+                with st.expander("查看已占用器材"):
+                    st.dataframe(result["busy_equipment"], hide_index=True, width="stretch")
+            st.caption("选择器材创建预约时，系统会在提交事务中重新检查冲突。")
 
 
 with scheduler_tab:

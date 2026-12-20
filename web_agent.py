@@ -24,6 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent
 QUERY_TOOLS = {
     "search_equipment",
     "check_availability",
+    "category_availability",
     "list_reservations",
     "recommend_bundle",
     "usage_report",
@@ -54,6 +55,8 @@ WEB_RULES = """
     使用 recommend_bundle 查询可行组合；推荐结果只是建议，不能当作预约成功。
 11. 当用户询问热门器材、占用率或借用趋势时，使用 usage_report；
     这是只读统计，取消的预约不计入。
+12. 当用户询问某类器材在指定时段还剩几件时，使用 category_availability；
+    按工具返回的 available_count 回答，不要凭器材总数猜测余量。
 """
 
 
