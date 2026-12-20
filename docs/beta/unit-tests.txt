@@ -1,0 +1,15 @@
+test_category_keyword_and_invalid_inputs (test_category_availability.CategoryAvailabilityTests) ... ok
+test_counts_only_matching_physical_items_and_is_read_only (test_category_availability.CategoryAvailabilityTests) ... ok
+test_end_boundary_and_cancel_restore_remaining_count (test_category_availability.CategoryAvailabilityTests) ... ok
+test_input_validation (test_smart_scheduler.SmartSchedulerTests) ... ok
+test_inventory_shortage_is_reported (test_smart_scheduler.SmartSchedulerTests) ... ok
+test_nearest_end_boundary_and_no_database_writes (test_smart_scheduler.SmartSchedulerTests) ... ok
+test_overlapping_keywords_need_distinct_physical_items (test_smart_scheduler.SmartSchedulerTests) ... ok
+test_daily_boundary_cancelled_excluded_and_read_only (test_usage_analytics.UsageAnalyticsTests) ... ok
+test_invalid_window (test_usage_analytics.UsageAnalyticsTests) ... ok
+test_overlapping_records_are_counted_once_per_item (test_usage_analytics.UsageAnalyticsTests) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.493s
+
+OK
